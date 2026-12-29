@@ -1,17 +1,33 @@
-# archahike
+# ArchaHike 🏔️
 
-A new Flutter project.
+Хайкинг-приложение для Ала-Арчи и гор Кыргызстана.  
+Сделано для себя и друзей, потому что я очень люблю природу, горы и хайкинг. Цель — удобная навигация в горах, где нет связи, и обмен маршрутами между своими.
 
-## Getting Started
+## Почему Flutter
+Выбрал Flutter, чтобы писать один раз и сразу получить Android и iOS, а карту отрисовывать через `webview_flutter` + MapLibre GL JS.
 
-This project is a starting point for a Flutter application.
+## Что уже есть
+- Интерактивная карта Ала-Арчи (MapLibre GL JS, OpenFreeMap Liberty).
+- 3D-рельеф и hillshade по DEM-тайлам (Terrarium).
+- Слой топокарты OpenTopoMap.
+- Точки: вершины, хижины, стоянки, водопады, тропы и территории (данные из OSM через `fetch_osm.py`).
+- Подписи вершин, поворот карты, сброс на север, зум, быстрый переход в район Ала-Арчи.
+- Запись GPS-трека: высота, время, дистанция, фильтр точности.
+- Сохранение походов локально (`hikes.json`) и просмотр истории.
+- Переключение RU / EN.
 
-A few resources to get you started if this is your first Flutter project:
+## Планы и идеи
+- **Офлайн-карта**: кэширование тайлов/стиля и работа в горах без сети.
+- **Аккаунты и облако**: пользователи выкладывают пройденные маршруты к пикам.
+- **Записи о походах**: описание маршрута, фото важных мест по пути.
+- **Рейтинг**: лайки и оценка маршрутов.
+- **Поиск**: по названию маршрута, пика или записи.
+- **Онлайн/офлайн синхронизация**: подготовка дома онлайн, использование в горах офлайн.
+- **Детализация карты**: улучшить читаемость троп, рельефа и подписей для ориентирования.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Запуск
+```bash
+flutter pub get
+# обновить места из OSM (опционально):
+python3 fetch_osm.py
+flutter run

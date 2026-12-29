@@ -21,6 +21,14 @@ map.on('load', () => {
   map.addSource('shade', dem);
   map.addLayer({id:'shade', type:'hillshade', source:'shade',
     paint:{'hillshade-exaggeration':0.3}});
+  map.addLayer({id:'peaks', type:'symbol', source:'openmaptiles',
+    'source-layer':'mountain_peak', minzoom:9,
+    layout:{'text-field':['concat', '▲ ',
+        ['coalesce', ['get','name:ru'], ['get','name'], ''],
+        '\n', ['coalesce', ['to-string', ['get','ele']], ''], ' м'],
+      'text-font':['Noto Sans Regular'], 'text-size':12},
+    paint:{'text-color':'#4E342E', 'text-halo-color':'#fff',
+      'text-halo-width':1.5}});
   map.addSource('track', {type:'geojson', data:empty});
   map.addSource('me', {type:'geojson', data:empty});
   map.addLayer({id:'track', type:'line', source:'track',
@@ -32,8 +40,10 @@ map.on('load', () => {
 
 function set3d(on) {
   map.setTerrain(on ? {source:'dem', exaggeration:1.3} : null);
-  map.easeTo({pitch: on ? 65 : 0, bearing: 0});
+  map.easeTo({pitch: on ? 65 : 0});
 }
+function rotate() { map.easeTo({bearing: map.getBearing() + 45}); }
+function goAlaArcha() { map.flyTo({center:[74.50, 42.52], zoom:12}); }
 function showTrack(c, follow) {
   map.getSource('track').setData(c.length > 1 ? line(c) : empty);
   map.getSource('me').setData(follow && c.length ? point(c[c.length-1]) : empty);

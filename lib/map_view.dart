@@ -11,7 +11,11 @@ const map = new maplibregl.Map({
   style: 'https://tiles.openfreemap.org/styles/liberty',
   center: [74.483, 42.565],
   zoom: 12,
-  maxPitch: 70
+  maxPitch: 60,
+  antialias: false,
+  maxTileCacheSize: 80,
+  refreshExpiredTiles: false,
+  cancelPendingTileRequestsWhileZooming: true
 });
 
 const line = c => ({
@@ -24,12 +28,36 @@ const point = c => ({
 });
 const empty = { type: 'FeatureCollection', features: [] };
 
+let baseVisibility = {};
+let baseCaptured = false;
+
+function captureBase() {
+  if (baseCaptured) return;
+  map.getStyle().layers.forEach(l => {
+    if (l.id !== 'background') {
+      baseVisibility[l.id] = (l.layout && l.layout.visibility) || 'visible';
+    }
+  });
+  baseCaptured = true;
+}
+
+function setBaseVisible(vis) {
+  if (!baseCaptured) captureBase();
+  Object.keys(baseVisibility).forEach(id => {
+    if (map.getLayer(id)) {
+      map.setLayoutProperty(id, 'visibility', vis ? baseVisibility[id] : 'none');
+    }
+  });
+}
+
 map.on('load', () => {
+  captureBase();
+
   const dem = {
     type: 'raster-dem',
     encoding: 'terrarium',
     tileSize: 256,
-    maxzoom: 15,
+    maxzoom: 14,
     tiles: [
       'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
     ]
@@ -37,7 +65,6 @@ map.on('load', () => {
   map.addSource('dem', dem);
   map.addSource('shade', dem);
 
-  // Hillshade для режима без топокарты
   map.addLayer({
     id: 'shade',
     type: 'hillshade',
@@ -53,11 +80,10 @@ map.on('load', () => {
     }
   });
 
-  // Топокарта ESRI World Topo — работает с CORS и даёт горизонтали/рельеф
   map.addSource('topo', {
     type: 'raster',
     tileSize: 256,
-    maxzoom: 19,
+    maxzoom: 16,
     tiles: [
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'
     ],
@@ -69,9 +95,7 @@ map.on('load', () => {
     id: 'topo',
     type: 'raster',
     source: 'topo',
-    paint: {
-      'raster-fade-duration': 150
-    }
+    paint: { 'raster-fade-duration': 0 }
   });
 
   map.addSource('track', { type: 'geojson', data: empty });
@@ -109,8 +133,8 @@ map.on('load', () => {
 });
 
 function set3d(on) {
-  map.setTerrain(on ? { source: 'dem', exaggeration: 1.15 } : null);
-  map.easeTo({ pitch: on ? 55 : 0, duration: 600 });
+  map.setTerrain(on ? { source: 'dem', exaggeration: 1.1 } : null);
+  map.easeTo({ pitch: on ? 52 : 0, duration: 600 });
 }
 
 function setPlaces(data) {
@@ -187,6 +211,7 @@ function setTopo(on) {
   if (map.getLayer('shade')) {
     map.setLayoutProperty('shade', 'visibility', on ? 'none' : 'visible');
   }
+  setBaseVisible(!on);
 }
 
 function setLang(en) {
@@ -194,7 +219,7 @@ function setLang(en) {
   if (en) {
     map.setLayoutProperty('spotname', 'text-field', [
       'case',
-      ['all', ['has', 'en'], ['!=', ['get', 'en'], '']],
+      ['!=', ['coalesce', ['get', 'en'], ''], ''],
       ['get', 'en'],
       ['get', 'label']
     ]);
@@ -203,7 +228,6 @@ function setLang(en) {
   }
 }
 
-// Прямой перелёт к Альплагерю
 function goAlpineCamp() {
   map.flyTo({
     center: [74.4824, 42.5625],

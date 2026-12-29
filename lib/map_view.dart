@@ -1,0 +1,46 @@
+const mapHtml = r'''
+<!DOCTYPE html>
+<html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>html,body,#map{margin:0;height:100%}</style>
+</head><body><div id="map"></div><script>
+const map = new maplibregl.Map({
+  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
+  center: [74.483, 42.565], zoom: 12, maxPitch: 75
+});
+const line = c => ({type:'Feature', geometry:{type:'LineString', coordinates:c}});
+const point = c => ({type:'Feature', geometry:{type:'Point', coordinates:c}});
+const empty = {type:'FeatureCollection', features:[]};
+
+map.on('load', () => {
+  const dem = {type:'raster-dem', encoding:'terrarium', tileSize:256, maxzoom:14,
+    tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png']};
+  map.addSource('dem', dem);
+  map.addSource('shade', dem);
+  map.addLayer({id:'shade', type:'hillshade', source:'shade',
+    paint:{'hillshade-exaggeration':0.3}});
+  map.addSource('track', {type:'geojson', data:empty});
+  map.addSource('me', {type:'geojson', data:empty});
+  map.addLayer({id:'track', type:'line', source:'track',
+    paint:{'line-color':'#FF6B2C', 'line-width':5}});
+  map.addLayer({id:'me', type:'circle', source:'me', paint:{'circle-radius':8,
+    'circle-color':'#1E88E5', 'circle-stroke-width':3, 'circle-stroke-color':'#fff'}});
+  Ready.postMessage('ok');
+});
+
+function set3d(on) {
+  map.setTerrain(on ? {source:'dem', exaggeration:1.3} : null);
+  map.easeTo({pitch: on ? 65 : 0, bearing: 0});
+}
+function showTrack(c, follow) {
+  map.getSource('track').setData(c.length > 1 ? line(c) : empty);
+  map.getSource('me').setData(follow && c.length ? point(c[c.length-1]) : empty);
+  if (!c.length) return;
+  if (follow) { map.easeTo({center: c[c.length-1]}); return; }
+  const b = c.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(c[0], c[0]));
+  map.fitBounds(b, {padding: {top:100, bottom:240, left:60, right:60}, maxZoom: 15});
+}
+</script></body></html>
+''';

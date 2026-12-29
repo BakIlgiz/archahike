@@ -21,14 +21,6 @@ map.on('load', () => {
   map.addSource('shade', dem);
   map.addLayer({id:'shade', type:'hillshade', source:'shade',
     paint:{'hillshade-exaggeration':0.3}});
-  map.addLayer({id:'peaks', type:'symbol', source:'openmaptiles',
-    'source-layer':'mountain_peak', minzoom:9,
-    layout:{'text-field':['concat', '▲ ',
-        ['coalesce', ['get','name:ru'], ['get','name'], ''],
-        '\n', ['coalesce', ['to-string', ['get','ele']], ''], ' м'],
-      'text-font':['Noto Sans Regular'], 'text-size':12},
-    paint:{'text-color':'#4E342E', 'text-halo-color':'#fff',
-      'text-halo-width':1.5}});
   map.addSource('track', {type:'geojson', data:empty});
   map.addSource('me', {type:'geojson', data:empty});
   map.addLayer({id:'track', type:'line', source:'track',
@@ -41,6 +33,24 @@ map.on('load', () => {
 function set3d(on) {
   map.setTerrain(on ? {source:'dem', exaggeration:1.3} : null);
   map.easeTo({pitch: on ? 65 : 0});
+}
+function setPlaces(data) {
+  map.addSource('places', {type:'geojson', data});
+  const is = k => ['==', ['get','kind'], k];
+  const color = ['match', ['get','kind'], 'peak', '#5D4037', 'hut', '#C62828',
+    'water', '#0277BD', '#2E7D32'];
+  [{id:'area', type:'fill', filter:is('area'),
+      paint:{'fill-color':'#2E7D32', 'fill-opacity':0.25}},
+   {id:'route', type:'line', filter:is('route'),
+      paint:{'line-color':'#2E7D32', 'line-width':3, 'line-dasharray':[2,1]}},
+   {id:'spot', type:'circle', filter:['==', ['geometry-type'], 'Point'],
+      paint:{'circle-radius':4, 'circle-color':color,
+        'circle-stroke-color':'#fff', 'circle-stroke-width':1.5}},
+   {id:'spotname', type:'symbol', filter:['==', ['geometry-type'], 'Point'],
+      layout:{'text-field':['get','label'], 'text-font':['Noto Sans Regular'],
+        'text-size':12, 'text-anchor':'bottom', 'text-offset':[0,-0.6]},
+      paint:{'text-color':color, 'text-halo-color':'#fff', 'text-halo-width':1.5}}
+  ].forEach(l => map.addLayer({...l, source:'places'}, 'track'));
 }
 function rotate() { map.easeTo({bearing: map.getBearing() + 45}); }
 function goAlaArcha() { map.flyTo({center:[74.50, 42.52], zoom:12}); }

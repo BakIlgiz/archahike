@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'map_view.dart';
+import 'places.dart';
 import 'storage.dart';
 
 const night = Color(0xFF102A36);
@@ -48,6 +49,7 @@ class _RecordScreenState extends State<RecordScreen> {
         'Ready',
         onMessageReceived: (_) {
           setState(() => _ready = true);
+          _js('setPlaces($placesJson)');
           _draw(_points, follow: _recording);
         },
       )

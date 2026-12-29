@@ -7,71 +7,230 @@ const mapHtml = r'''
 <style>html,body,#map{margin:0;height:100%}</style>
 </head><body><div id="map"></div><script>
 const map = new maplibregl.Map({
-  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
-  center: [74.483, 42.565], zoom: 12, maxPitch: 75
+  container: 'map',
+  style: 'https://tiles.openfreemap.org/styles/liberty',
+  center: [74.483, 42.565],
+  zoom: 12,
+  maxPitch: 70
 });
-const line = c => ({type:'Feature', geometry:{type:'LineString', coordinates:c}});
-const point = c => ({type:'Feature', geometry:{type:'Point', coordinates:c}});
-const empty = {type:'FeatureCollection', features:[]};
+
+const line = c => ({
+  type: 'Feature',
+  geometry: { type: 'LineString', coordinates: c }
+});
+const point = c => ({
+  type: 'Feature',
+  geometry: { type: 'Point', coordinates: c }
+});
+const empty = { type: 'FeatureCollection', features: [] };
 
 map.on('load', () => {
-  const dem = {type:'raster-dem', encoding:'terrarium', tileSize:256, maxzoom:14,
-    tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png']};
+  const dem = {
+    type: 'raster-dem',
+    encoding: 'terrarium',
+    tileSize: 256,
+    maxzoom: 15,
+    tiles: [
+      'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+    ]
+  };
   map.addSource('dem', dem);
   map.addSource('shade', dem);
-  map.addLayer({id:'shade', type:'hillshade', source:'shade',
-    paint:{'hillshade-exaggeration':0.3}});
-  map.addSource('topo', {type:'raster', tileSize:256, maxzoom:17,
-    tiles:['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'],
-    attribution:'© OpenTopoMap (CC-BY-SA), © OpenStreetMap'});
-  map.addSource('track', {type:'geojson', data:empty});
-  map.addSource('me', {type:'geojson', data:empty});
-  map.addLayer({id:'track', type:'line', source:'track',
-    paint:{'line-color':'#FF6B2C', 'line-width':5}});
-  map.addLayer({id:'me', type:'circle', source:'me', paint:{'circle-radius':8,
-    'circle-color':'#1E88E5', 'circle-stroke-width':3, 'circle-stroke-color':'#fff'}});
-  map.addLayer({id:'topo', type:'raster', source:'topo',
-    layout:{visibility:'none'}}, 'track');
+
+  // Hillshade для режима без топокарты
+  map.addLayer({
+    id: 'shade',
+    type: 'hillshade',
+    source: 'shade',
+    layout: { visibility: 'none' },
+    paint: {
+      'hillshade-exaggeration': 0.35,
+      'hillshade-shadow-color': '#263238',
+      'hillshade-highlight-color': '#d7ccc8',
+      'hillshade-accent-color': '#455a64',
+      'hillshade-illumination-direction': 315,
+      'hillshade-illumination-anchor': 'map'
+    }
+  });
+
+  // Топокарта ESRI World Topo — работает с CORS и даёт горизонтали/рельеф
+  map.addSource('topo', {
+    type: 'raster',
+    tileSize: 256,
+    maxzoom: 19,
+    tiles: [
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'
+    ],
+    attribution:
+      'Tiles © Esri — Esri, DeLorme, NAVTEQ, TomTom, Intermap, iPC, USGS, FAO, NPS, NRCAN, GeoBase, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), and the GIS User Community'
+  });
+
+  map.addLayer({
+    id: 'topo',
+    type: 'raster',
+    source: 'topo',
+    paint: {
+      'raster-fade-duration': 150
+    }
+  });
+
+  map.addSource('track', { type: 'geojson', data: empty });
+  map.addSource('me', { type: 'geojson', data: empty });
+
+  map.addLayer({
+    id: 'track-casing',
+    type: 'line',
+    source: 'track',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#ffffff', 'line-width': 9, 'line-opacity': 0.9 }
+  });
+
+  map.addLayer({
+    id: 'track',
+    type: 'line',
+    source: 'track',
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': '#FF6B2C', 'line-width': 5 }
+  });
+
+  map.addLayer({
+    id: 'me',
+    type: 'circle',
+    source: 'me',
+    paint: {
+      'circle-radius': 8,
+      'circle-color': '#1E88E5',
+      'circle-stroke-width': 3,
+      'circle-stroke-color': '#ffffff'
+    }
+  });
+
   Ready.postMessage('ok');
 });
 
 function set3d(on) {
-  map.setTerrain(on ? {source:'dem', exaggeration:1.3} : null);
-  map.easeTo({pitch: on ? 65 : 0});
+  map.setTerrain(on ? { source: 'dem', exaggeration: 1.15 } : null);
+  map.easeTo({ pitch: on ? 55 : 0, duration: 600 });
 }
+
 function setPlaces(data) {
-  map.addSource('places', {type:'geojson', data});
-  const is = k => ['==', ['get','kind'], k];
-  const color = ['match', ['get','kind'], 'peak', '#5D4037', 'hut', '#C62828',
-    'water', '#0277BD', '#2E7D32'];
-  [{id:'area', type:'fill', filter:is('area'),
-      paint:{'fill-color':'#2E7D32', 'fill-opacity':0.25}},
-   {id:'route', type:'line', filter:is('route'),
-      paint:{'line-color':'#2E7D32', 'line-width':3, 'line-dasharray':[2,1]}},
-   {id:'spot', type:'circle', filter:['==', ['geometry-type'], 'Point'],
-      paint:{'circle-radius':4, 'circle-color':color,
-        'circle-stroke-color':'#fff', 'circle-stroke-width':1.5}},
-   {id:'spotname', type:'symbol', filter:['==', ['geometry-type'], 'Point'],
-      layout:{'text-field':['get','label'], 'text-font':['Noto Sans Regular'],
-        'text-size':12, 'text-anchor':'bottom', 'text-offset':[0,-0.6]},
-      paint:{'text-color':color, 'text-halo-color':'#fff', 'text-halo-width':1.5}}
-  ].forEach(l => map.addLayer({...l, source:'places'}, 'track'));
+  map.addSource('places', { type: 'geojson', data });
+
+  const is = k => ['==', ['get', 'kind'], k];
+  const color = ['match', ['get', 'kind'],
+    'peak', '#4E342E',
+    'hut', '#C62828',
+    'water', '#0277BD',
+    '#2E7D32'
+  ];
+
+  [
+    {
+      id: 'area',
+      type: 'fill',
+      filter: is('area'),
+      paint: { 'fill-color': '#2E7D32', 'fill-opacity': 0.25 }
+    },
+    {
+      id: 'route',
+      type: 'line',
+      filter: is('route'),
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#1B5E20',
+        'line-width': 3.5,
+        'line-dasharray': [2, 1]
+      }
+    },
+    {
+      id: 'spot',
+      type: 'circle',
+      filter: ['==', ['geometry-type'], 'Point'],
+      paint: {
+        'circle-radius': 5,
+        'circle-color': color,
+        'circle-stroke-color': '#ffffff',
+        'circle-stroke-width': 2
+      }
+    },
+    {
+      id: 'spotname',
+      type: 'symbol',
+      filter: ['==', ['geometry-type'], 'Point'],
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11, 13, 13, 15, 15],
+        'text-anchor': 'bottom',
+        'text-offset': [0, -0.7],
+        'text-max-width': 7,
+        'text-optional': true
+      },
+      paint: {
+        'text-color': color,
+        'text-halo-color': '#ffffff',
+        'text-halo-width': 2.5,
+        'text-halo-blur': 0.5
+      }
+    }
+  ].forEach(l => map.addLayer({ ...l, source: 'places' }, 'track-casing'));
 }
-function rotate(d) { map.easeTo({bearing: map.getBearing() + d}); }
+
+function rotate(d) {
+  map.easeTo({ bearing: map.getBearing() + d });
+}
+
 function setTopo(on) {
-  map.setLayoutProperty('topo', 'visibility', on ? 'visible' : 'none');
+  if (map.getLayer('topo')) {
+    map.setLayoutProperty('topo', 'visibility', on ? 'visible' : 'none');
+  }
+  if (map.getLayer('shade')) {
+    map.setLayoutProperty('shade', 'visibility', on ? 'none' : 'visible');
+  }
 }
+
 function setLang(en) {
-  map.setLayoutProperty('spotname', 'text-field', ['get', en ? 'en' : 'label']);
+  if (!map.getLayer('spotname')) return;
+  if (en) {
+    map.setLayoutProperty('spotname', 'text-field', [
+      'case',
+      ['all', ['has', 'en'], ['!=', ['get', 'en'], '']],
+      ['get', 'en'],
+      ['get', 'label']
+    ]);
+  } else {
+    map.setLayoutProperty('spotname', 'text-field', ['get', 'label']);
+  }
 }
-function goAlaArcha() { map.flyTo({center:[74.50, 42.52], zoom:12}); }
+
+// Прямой перелёт к Альплагерю
+function goAlpineCamp() {
+  map.flyTo({
+    center: [74.4824, 42.5625],
+    zoom: 15.5,
+    pitch: map.getPitch(),
+    bearing: map.getBearing()
+  });
+}
+
 function showTrack(c, follow) {
   map.getSource('track').setData(c.length > 1 ? line(c) : empty);
-  map.getSource('me').setData(follow && c.length ? point(c[c.length-1]) : empty);
+  map.getSource('me').setData(
+    follow && c.length ? point(c[c.length - 1]) : empty
+  );
   if (!c.length) return;
-  if (follow) { map.easeTo({center: c[c.length-1]}); return; }
-  const b = c.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(c[0], c[0]));
-  map.fitBounds(b, {padding: {top:100, bottom:240, left:60, right:60}, maxZoom: 15});
+  if (follow) {
+    map.easeTo({ center: c[c.length - 1] });
+    return;
+  }
+  const b = c.reduce(
+    (b, p) => b.extend(p),
+    new maplibregl.LngLatBounds(c[0], c[0])
+  );
+  map.fitBounds(b, {
+    padding: { top: 100, bottom: 240, left: 60, right: 60 },
+    maxZoom: 15
+  });
 }
 </script></body></html>
 ''';

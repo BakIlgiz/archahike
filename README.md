@@ -1,33 +1,33 @@
 # ArchaHike 🏔️
 
-Хайкинг-приложение для Ала-Арчи и гор Кыргызстана.  
-Сделано для себя и друзей, потому что я очень люблю природу, горы и хайкинг. Цель — удобная навигация в горах, где нет связи, и обмен маршрутами между своими.
+A hiking app for Ala-Archa and the mountains of Kyrgyzstan.  
+Built for myself and my friends because I really love nature, mountains, and hiking. The goal is simple: convenient navigation in the mountains where there is no network, and sharing routes with each other.
 
-## Почему Flutter
-Выбрал Flutter, чтобы писать один раз и сразу получить Android и iOS, а карту отрисовывать через `webview_flutter` + MapLibre GL JS.
+## Why Flutter
+I chose Flutter so I can write the app once and get both Android and iOS right away. The map itself is rendered with `webview_flutter` + MapLibre GL JS.
 
-## Что уже есть
-- Интерактивная карта Ала-Арчи (MapLibre GL JS, OpenFreeMap Liberty).
-- 3D-рельеф и hillshade по DEM-тайлам (Terrarium).
-- Слой топокарты OpenTopoMap.
-- Точки: вершины, хижины, стоянки, водопады, тропы и территории (данные из OSM через `fetch_osm.py`).
-- Подписи вершин, поворот карты, сброс на север, зум, быстрый переход в район Ала-Арчи.
-- Запись GPS-трека: высота, время, дистанция, фильтр точности.
-- Сохранение походов локально (`hikes.json`) и просмотр истории.
-- Переключение RU / EN.
+## Current features
+- Interactive map of Ala-Archa (MapLibre GL JS, OpenFreeMap Liberty).
+- 3D terrain and hillshade using DEM tiles (Terrarium).
+- Topographic map layer (ESRI World Topo Map).
+- Points of interest: peaks, huts, camps, waterfalls, trails and areas (OSM data via `fetch_osm.py`).
+- Peak labels, map rotation, reset north, zoom, quick jump to Alpine Camp.
+- GPS track recording: altitude, time, distance, accuracy filter.
+- Local hike storage (`hikes.json`) and saved hike history.
+- RU / EN language toggle.
 
-## Планы и идеи
-- **Офлайн-карта**: кэширование тайлов/стиля и работа в горах без сети.
-- **Аккаунты и облако**: пользователи выкладывают пройденные маршруты к пикам.
-- **Записи о походах**: описание маршрута, фото важных мест по пути.
-- **Рейтинг**: лайки и оценка маршрутов.
-- **Поиск**: по названию маршрута, пика или записи.
-- **Онлайн/офлайн синхронизация**: подготовка дома онлайн, использование в горах офлайн.
-- **Детализация карты**: улучшить читаемость троп, рельефа и подписей для ориентирования.
+## Roadmap / ideas
+- **Offline map**: cache tiles/style and work in the mountains without network.
+- **Accounts and cloud**: users publish completed routes to peaks.
+- **Hike records**: route description and photos of important places along the way.
+- **Rating**: likes and route ratings.
+- **Search**: by route name, peak, or hike record title.
+- **Online/offline sync**: prepare routes online at home, use them offline in the mountains.
+- **Map detail**: improve readability of trails, terrain, and labels for navigation.
 
-## Запуск
+## Run
 ```bash
 flutter pub get
-# обновить места из OSM (опционально):
+# optionally refresh OSM places:
 python3 fetch_osm.py
 flutter run

@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+
 import 'map_view.dart';
 import 'places.dart';
 import 'storage.dart';
@@ -11,11 +13,13 @@ const night = Color(0xFF102A36);
 const ice = Color(0xFFBFE6EF);
 const signal = Color(0xFFFF6B2C);
 
-void main() => runApp(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: night),
-      home: const RecordScreen(),
-    ));
+void main() => runApp(
+  MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(colorSchemeSeed: night),
+    home: const RecordScreen(),
+  ),
+);
 
 class RecordScreen extends StatefulWidget {
   const RecordScreen({super.key});
@@ -34,8 +38,9 @@ class _RecordScreenState extends State<RecordScreen> {
   double _meters = 0;
   bool _ready = false;
   bool _is3d = false;
-  bool _topo = false;
+  bool _topo = true;
   bool _en = false;
+
   String t(String ru, String en) => _en ? en : ru;
   bool get _recording => _gps != null;
 
@@ -44,11 +49,16 @@ class _RecordScreenState extends State<RecordScreen> {
     super.initState();
     _web = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..addJavaScriptChannel('Ready', onMessageReceived: (_) {
-        setState(() => _ready = true);
-        _js('setPlaces($placesJson)');
-        _draw(_points, follow: _recording);
-      })
+      ..addJavaScriptChannel(
+        'Ready',
+        onMessageReceived: (_) {
+          setState(() => _ready = true);
+          _js('setPlaces($placesJson)');
+          _js('setTopo($_topo)');
+          _js('setLang($_en)');
+          _draw(_points, follow: _recording);
+        },
+      )
       ..loadHtmlString(mapHtml, baseUrl: 'https://localhost/');
   }
 
@@ -57,25 +67,39 @@ class _RecordScreenState extends State<RecordScreen> {
   }
 
   void _draw(List<dynamic> points, {required bool follow}) {
-    final coords = [for (final p in points) [p[0], p[1]]];
+    final coords = [
+      for (final p in points) [p[0], p[1]],
+    ];
     _js('showTrack(${jsonEncode(coords)}, $follow)');
   }
 
-  void _show(String text) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(text)));
+  void _show(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<bool> _checkPermission() async {
     if (!await Geolocator.isLocationServiceEnabled()) {
-      _show(t('Включите геолокацию в настройках телефона', 'Turn on location in settings'));
+      _show(
+        t(
+          'Включите геолокацию в настройках телефона',
+          'Turn on location in settings',
+        ),
+      );
       return false;
     }
     var p = await Geolocator.checkPermission();
     if (p == LocationPermission.denied) {
       p = await Geolocator.requestPermission();
     }
-    final ok = p == LocationPermission.always ||
-        p == LocationPermission.whileInUse;
-    if (!ok) _show(t('Разрешите доступ к геолокации в настройках', 'Allow location access in settings'));
+    final ok =
+        p == LocationPermission.always || p == LocationPermission.whileInUse;
+    if (!ok) {
+      _show(
+        t(
+          'Разрешите доступ к геолокации в настройках',
+          'Allow location access in settings',
+        ),
+      );
+    }
     return ok;
   }
 
@@ -93,7 +117,9 @@ class _RecordScreenState extends State<RecordScreen> {
     setState(() {
       _gps = Geolocator.getPositionStream(
         locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.best, distanceFilter: 5),
+          accuracy: LocationAccuracy.best,
+          distanceFilter: 5,
+        ),
       ).listen(_addPoint, onError: (e) => _show('Ошибка GPS: $e'));
     });
   }
@@ -103,7 +129,11 @@ class _RecordScreenState extends State<RecordScreen> {
     setState(() {
       if (_points.isNotEmpty) {
         _meters += Geolocator.distanceBetween(
-            _points.last[1], _points.last[0], p.latitude, p.longitude);
+          _points.last[1],
+          _points.last[0],
+          p.latitude,
+          p.longitude,
+        );
       }
       _points.add([p.longitude, p.latitude, p.altitude]);
     });
@@ -115,7 +145,12 @@ class _RecordScreenState extends State<RecordScreen> {
     _timer?.cancel();
     setState(() => _gps = null);
     if (_points.length < 2) {
-      _show(t('Слишком мало точек, поход не сохранён', 'Too few points, hike not saved'));
+      _show(
+        t(
+          'Слишком мало точек, поход не сохранён',
+          'Too few points, hike not saved',
+        ),
+      );
       return;
     }
     final hike = {
@@ -148,135 +183,194 @@ class _RecordScreenState extends State<RecordScreen> {
             ? SizedBox(
                 height: 160,
                 child: Center(
-                    child: Text(t('Пока нет сохранённых походов', 'No saved hikes yet'))))
-            : ListView(children: [
-                for (final h in hikes)
-                  ListTile(
-                    leading: const Icon(Icons.route),
-                    title: Text((h['date'] as String)
-                        .substring(0, 16)
-                        .replaceFirst('T', ' ')),
-                    subtitle: Text(
+                  child: Text(
+                    t('Пока нет сохранённых походов', 'No saved hikes yet'),
+                  ),
+                ),
+              )
+            : ListView(
+                children: [
+                  for (final h in hikes)
+                    ListTile(
+                      leading: const Icon(Icons.route),
+                      title: Text(
+                        (h['date'] as String)
+                            .substring(0, 16)
+                            .replaceFirst('T', ' '),
+                      ),
+                      subtitle: Text(
                         '${(h['meters'] / 1000).toStringAsFixed(2)} ${t('км', 'km')}, '
-                        '${Duration(seconds: h['seconds']).toString().split('.').first}'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () async {
-                        refresh(() => hikes.remove(h));
-                        await writeHikes(hikes);
+                        '${Duration(seconds: h['seconds']).toString().split('.').first}',
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () async {
+                          refresh(() => hikes.remove(h));
+                          await writeHikes(hikes);
+                        },
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheet);
+                        _draw(h['points'], follow: false);
                       },
                     ),
-                    onTap: () {
-                      Navigator.pop(sheet);
-                      _draw(h['points'], follow: false);
-                    },
-                  ),
-              ]),
+                ],
+              ),
       ),
     );
   }
 
   Widget _button(Widget child, VoidCallback? onTap) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: FloatingActionButton.small(
-          heroTag: null,
-          backgroundColor: night,
-          foregroundColor: Colors.white,
-          onPressed: onTap,
-          child: child,
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: FloatingActionButton.small(
+      heroTag: null,
+      backgroundColor: night,
+      foregroundColor: Colors.white,
+      onPressed: onTap,
+      child: child,
+    ),
+  );
 
   Widget _stat(String label, String value) => Expanded(
-        child: Column(children: [
-          FittedBox(
-            child: Text(value,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700)),
+    child: Column(
+      children: [
+        FittedBox(
+          child: Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          Text(label, style: const TextStyle(color: ice)),
-        ]),
-      );
+        ),
+        Text(label, style: const TextStyle(color: ice)),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(children: [
-        WebViewWidget(controller: _web),
-        SafeArea(
-          child: Align(
-            alignment: Alignment.topRight,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                _button(Text(_is3d ? '2D' : '3D'), () {
-                  setState(() => _is3d = !_is3d);
-                  _js('set3d($_is3d)');
-                }),
-                _button(const Icon(Icons.add), () => _js('map.zoomIn()')),
-                _button(const Icon(Icons.remove), () => _js('map.zoomOut()')),
-                _button(const Icon(Icons.rotate_left), () => _js('rotate(45)')),
-                _button(const Icon(Icons.rotate_right), () => _js('rotate(-45)')),
-                _button(const Icon(Icons.navigation),
-                    () => _js('map.resetNorth()')),
-                _button(const Icon(Icons.terrain), () => _js('goAlaArcha()')),
-                _button(const Icon(Icons.history),
-                    _recording ? null : _openSaved),
-              ]),
-            ),
-          ),
-        ),
-        SafeArea(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                _button(Text(_en ? 'RU' : 'EN'), () {
-                  setState(() => _en = !_en);
-                  _js('setLang($_en)');
-                }),
-                _button(const Icon(Icons.layers), () {
-                  setState(() => _topo = !_topo);
-                  _js('setTopo($_topo)');
-                }),
-              ]),
-            ),
-          ),
-        ),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: SafeArea(
-            child: Container(
-              margin: const EdgeInsets.all(12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                  color: night, borderRadius: BorderRadius.circular(28)),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Row(children: [
-                  _stat(t('высота', 'altitude'),
-                      _points.isEmpty ? '—' : '${_points.last[2].round()} ${t('м', 'm')}'),
-                  _stat(t('время', 'time'), _elapsed.toString().split('.').first),
-                  _stat(t('путь', 'distance'),
-                      '${(_meters / 1000).toStringAsFixed(2)} ${t('км', 'km')}'),
-                ]),
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: _toggle,
-                  style: FilledButton.styleFrom(
-                      backgroundColor: signal,
-                      foregroundColor: night,
-                      minimumSize: const Size.fromHeight(56)),
-                  icon: Icon(_recording ? Icons.stop : Icons.play_arrow),
-                  label: Text(_recording ? t('Завершить', 'Finish') : t('Начать поход', 'Start hike')),
+      body: Stack(
+        children: [
+          WebViewWidget(controller: _web),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _button(Text(_is3d ? '2D' : '3D'), () {
+                      setState(() => _is3d = !_is3d);
+                      _js('set3d($_is3d)');
+                    }),
+                    _button(const Icon(Icons.add), () => _js('map.zoomIn()')),
+                    _button(
+                      const Icon(Icons.remove),
+                      () => _js('map.zoomOut()'),
+                    ),
+                    _button(
+                      const Icon(Icons.rotate_left),
+                      () => _js('rotate(45)'),
+                    ),
+                    _button(
+                      const Icon(Icons.rotate_right),
+                      () => _js('rotate(-45)'),
+                    ),
+                    _button(
+                      const Icon(Icons.navigation),
+                      () => _js('map.resetNorth()'),
+                    ),
+                    _button(
+                      const Icon(Icons.terrain),
+                      () => _js('goAlpineCamp()'),
+                    ),
+                    _button(
+                      const Icon(Icons.history),
+                      _recording ? null : _openSaved,
+                    ),
+                  ],
                 ),
-              ]),
+              ),
             ),
           ),
-        ),
-      ]),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _button(Text(_en ? 'RU' : 'EN'), () {
+                      setState(() => _en = !_en);
+                      _js('setLang($_en)');
+                    }),
+                    _button(const Icon(Icons.layers), () {
+                      setState(() => _topo = !_topo);
+                      _js('setTopo($_topo)');
+                    }),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: SafeArea(
+              child: Container(
+                margin: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: night,
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        _stat(
+                          t('высота', 'altitude'),
+                          _points.isEmpty
+                              ? '—'
+                              : '${_points.last[2].round()} ${t('м', 'm')}',
+                        ),
+                        _stat(
+                          t('время', 'time'),
+                          _elapsed.toString().split('.').first,
+                        ),
+                        _stat(
+                          t('путь', 'distance'),
+                          '${(_meters / 1000).toStringAsFixed(2)} ${t('км', 'km')}',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      onPressed: _toggle,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: signal,
+                        foregroundColor: night,
+                        minimumSize: const Size.fromHeight(56),
+                      ),
+                      icon: Icon(_recording ? Icons.stop : Icons.play_arrow),
+                      label: Text(
+                        _recording
+                            ? t('Завершить', 'Finish')
+                            : t('Начать поход', 'Start hike'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

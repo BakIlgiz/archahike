@@ -21,12 +21,17 @@ map.on('load', () => {
   map.addSource('shade', dem);
   map.addLayer({id:'shade', type:'hillshade', source:'shade',
     paint:{'hillshade-exaggeration':0.3}});
+  map.addSource('topo', {type:'raster', tileSize:256, maxzoom:17,
+    tiles:['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'],
+    attribution:'© OpenTopoMap (CC-BY-SA), © OpenStreetMap'});
   map.addSource('track', {type:'geojson', data:empty});
   map.addSource('me', {type:'geojson', data:empty});
   map.addLayer({id:'track', type:'line', source:'track',
     paint:{'line-color':'#FF6B2C', 'line-width':5}});
   map.addLayer({id:'me', type:'circle', source:'me', paint:{'circle-radius':8,
     'circle-color':'#1E88E5', 'circle-stroke-width':3, 'circle-stroke-color':'#fff'}});
+  map.addLayer({id:'topo', type:'raster', source:'topo',
+    layout:{visibility:'none'}}, 'track');
   Ready.postMessage('ok');
 });
 
@@ -52,7 +57,13 @@ function setPlaces(data) {
       paint:{'text-color':color, 'text-halo-color':'#fff', 'text-halo-width':1.5}}
   ].forEach(l => map.addLayer({...l, source:'places'}, 'track'));
 }
-function rotate() { map.easeTo({bearing: map.getBearing() + 45}); }
+function rotate(d) { map.easeTo({bearing: map.getBearing() + d}); }
+function setTopo(on) {
+  map.setLayoutProperty('topo', 'visibility', on ? 'visible' : 'none');
+}
+function setLang(en) {
+  map.setLayoutProperty('spotname', 'text-field', ['get', en ? 'en' : 'label']);
+}
 function goAlaArcha() { map.flyTo({center:[74.50, 42.52], zoom:12}); }
 function showTrack(c, follow) {
   map.getSource('track').setData(c.length > 1 ? line(c) : empty);

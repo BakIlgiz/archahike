@@ -23,9 +23,9 @@ def dist(a, b):  # метры, точки как (lon, lat)
 features, graph, pos = [], {}, {}
 hut = camp = None
 
-def add(kind, geometry, label=""):
+def add(kind, geometry, label="", en=""):
     features.append({"type": "Feature", "geometry": geometry,
-                     "properties": {"kind": kind, "label": label}})
+                     "properties": {"kind": kind, "label": label, "en": en or label}})
 
 for e in elements:
     tags = e.get("tags", {})
@@ -62,12 +62,18 @@ for e in elements:
         kind = "hut" if "hut" in tags["tourism"] else "camp"
     else:
         continue
+    if kind == "camp" and not name:
+        continue  # безымянные стоянки только засоряют карту
+    en = tags.get("name:en") or tags.get("int_name") or name
+    if name == "Водопад" and en == name:
+        en = "Waterfall"
     if tags.get("ele"):
+        en = f"{en}\n{tags['ele']} m".strip()
         name = f"{name}\n{tags['ele']} м".strip()
     if len(line) > 3 and line[0] == line[-1]:  # контур территории
         add("area", {"type": "Polygon", "coordinates": [line]})
         print("Есть контур:", name.replace("\n", " "))
-    add(kind, {"type": "Point", "coordinates": center}, name)
+    add(kind, {"type": "Point", "coordinates": center}, name, en)
     if kind != "peak":
         print(f"{kind}: {name!r}")
 
